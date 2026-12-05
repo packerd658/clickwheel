@@ -15,10 +15,23 @@ android {
         versionCode = 2
         versionName = "0.2.0"
     }
+    // Fixed key so every GitHub build can install over the previous one.
+    // (Personal sideload key, not a Play Store key.)
+    signingConfigs {
+        create("stable") {
+            storeFile = rootProject.file("keystore/signing.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("stable")
+        }
+        debug {
+            signingConfig = signingConfigs.getByName("stable")
         }
     }
     compileOptions {
