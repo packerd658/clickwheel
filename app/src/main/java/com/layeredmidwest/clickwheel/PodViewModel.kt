@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
 import android.media.AudioManager
+import android.os.BatteryManager
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings
@@ -72,6 +73,11 @@ class PodViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var volumeVisibleUntil by mutableStateOf(0L)
         private set
+    var battery by mutableStateOf(100)
+        private set
+    var charging by mutableStateOf(false)
+        private set
+    private val batteryManager = app.getSystemService(BatteryManager::class.java)
 
     /** Navigation stack: each entry is a page and its selected row. */
     val stack = mutableStateListOf<Pair<Page, Int>>()
@@ -101,6 +107,7 @@ class PodViewModel(app: Application) : AndroidViewModel(app) {
             MenuItem("YouTube Music") { push(ytMenu()) },
             MenuItem("Shuffle Songs", chevron = false) { shuffleAll() },
             MenuItem("Now Playing") { push(NowPlayingPage) },
+            MenuItem("Apps") { push(appsMenu()) },
             MenuItem("Settings") { push(settingsMenu()) },
         )
     }
@@ -165,13 +172,54 @@ class PodViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private data class AppEntry(val label: String, val pkg: String, val activity: String)
+
+    private fun loadApps(): List<AppEntry> {
+        val app = getApplication<Application>()
+        val pm = app.packageManager
+        val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return pm.queryIntentActivities(query, 0)
+            .filter { it.activityInfo.packageName != app.packageName }
+            .map { AppEntry(it.loadLabel(pm).toString(), it.activityInfo.packageName, it.activityInfo.name) }
+            .distinctBy { it.pkg + "/" + it.activity }
+            .sortedBy { it.label.lowercase() }
+    }
+
+    private fun appsMenu(): MenuPage {
+        val apps = loadApps()
+        return MenuPage("Apps") {
+            apps.map { a -> MenuItem(a.label, chevron = false) { launchApp(a.pkg, a.activity) } }
+        }
+    }
+
+    private fun launchApp(pkg: String, activity: String) {
+        val intent = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .setClassName(pkg, activity)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        try { getApplication<Application>().startActivity(intent) } catch (_: Exception) { }
+    }
+
+    /** Home button pressed while ClickWheel is the home screen: back to the main menu. */
+    fun goHome() {
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        stack[0] = stack[0].first to 0
+    }
+
+    private fun openPhoneSettings() {
+        getApplication<Application>().startActivity(
+            Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }
+
     private fun settingsMenu() = MenuPage("Settings") {
         listOf(
             MenuItem("Theme: " + if (darkTheme) "Black" else "Silver", chevron = false) { toggleTheme() },
             MenuItem("Rescan Library", chevron = false) { reloadLibrary() },
+            MenuItem("Phone Settings", chevron = false) { openPhoneSettings() },
             MenuItem("Notification Access", chevron = false) { openNotificationAccess() },
             MenuItem("Songs: ${library.songs.size}", chevron = false),
-            MenuItem("Version 0.1.0", chevron = false),
+            MenuItem("Version 0.2.0", chevron = false),
         )
     }
 
@@ -272,6 +320,8 @@ class PodViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun tick() {
         readVolume()
+        battery = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
+        charging = batteryManager.isCharging
         val c = local
         val yts = if (ytAccess) yt.snapshot() else null
         ytQueue = yts?.queue.orEmpty()

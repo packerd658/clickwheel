@@ -1,6 +1,7 @@
 package com.layeredmidwest.clickwheel
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -37,9 +38,14 @@ class MainActivity : ComponentActivity() {
         if (needed.isEmpty()) vm.reloadLibrary() else permissions.launch(needed.toTypedArray())
 
         setContent {
-            BackHandler(enabled = vm.stack.size > 1) { vm.menu() }
+            BackHandler(enabled = true) { vm.menu() }
             PodScreen(vm)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) vm.goHome()
     }
 
     override fun onResume() {

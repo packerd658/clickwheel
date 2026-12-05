@@ -123,7 +123,7 @@ fun PodScreen(vm: PodViewModel) {
 private fun Display(vm: PodViewModel) {
     val (page, selected) = vm.top
     Column(Modifier.fillMaxSize()) {
-        TitleBar(page.title, vm.nowPlaying?.playing == true)
+        TitleBar(page.title, vm.nowPlaying?.playing == true, vm.battery, vm.charging)
         when (page) {
             is MenuPage -> MenuList(page.items().map { it.label to it.chevron }, selected)
             is NowPlayingPage -> NowPlayingView(vm)
@@ -132,7 +132,7 @@ private fun Display(vm: PodViewModel) {
 }
 
 @Composable
-private fun TitleBar(title: String, playing: Boolean) {
+private fun TitleBar(title: String, playing: Boolean, battery: Int, charging: Boolean) {
     Box(
         Modifier
             .fillMaxWidth()
@@ -150,20 +150,23 @@ private fun TitleBar(title: String, playing: Boolean) {
             maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 40.dp),
         )
-        Battery(Modifier.align(Alignment.CenterEnd))
+        Battery(battery, charging, Modifier.align(Alignment.CenterEnd))
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF9A9AA3)))
 }
 
 @Composable
-private fun Battery(modifier: Modifier) {
+private fun Battery(level: Int, charging: Boolean, modifier: Modifier) {
+    val fill = if (level <= 15 && !charging) listOf(Color(0xFFF08A7E), Color(0xFFC9372A))
+        else listOf(Color(0xFF8BE07A), Color(0xFF3E9E2F))
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (charging) Text("⚡", fontSize = 10.sp, color = LcdText)
         Box(
             Modifier.size(width = 22.dp, height = 11.dp)
                 .border(1.dp, LcdText, RoundedCornerShape(2.dp))
                 .padding(2.dp)
         ) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(0.8f).background(Brush.verticalGradient(listOf(Color(0xFF8BE07A), Color(0xFF3E9E2F)))))
+            Box(Modifier.fillMaxHeight().fillMaxWidth((level / 100f).coerceIn(0.05f, 1f)).background(Brush.verticalGradient(fill)))
         }
         Box(Modifier.size(width = 2.dp, height = 5.dp).background(LcdText))
     }
